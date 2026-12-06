@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html>
+<!-- Pulse: a CleanD92 HTML theme. Rendered by blitz-py (HTML + CSS, no JavaScript).
+     CleanD92 fills elements by id every frame:
+       clock, ampm, clock24, seconds, date, weekday, monthday, year
+       any readout id (cpu, ram, net_down, disk_c, gpu0, ...) = its value
+       <id>-label = its short label, <id>-bar = width set to its percentage
+     The same file works tall (462x1920) and wide (1920x462). -->
+<head>
+<style>
+:root { --bg:#070a16; --ink:#eef3ff; --dim:#8a93b8; --a:#3cf0ff; --b:#ff3d9a; }
+* { box-sizing:border-box; margin:0; }
+html, body { width:100%; height:100%; background:var(--bg); color:var(--ink); font-family:sans-serif; overflow:hidden; }
+body { position:relative; display:flex; }
+
+/* moving light behind everything */
+.sky { position:absolute; inset:0; background:linear-gradient(120deg, #0b1030 0%, #1a0b33 25%, #071a2e 50%, #1a0b33 75%, #0b1030 100%);
+       background-size:400% 400%; animation:drift 24s linear infinite; }
+@keyframes drift { from { background-position:0% 50%; } to { background-position:100% 50%; } }
+.orb { position:absolute; border-radius:50%; opacity:.55; }
+.o1 { width:520px; height:520px; background:radial-gradient(circle, #3cf0ff55 0%, #3cf0ff00 70%); animation:float1 14s ease-in-out infinite alternate; }
+.o2 { width:620px; height:620px; background:radial-gradient(circle, #ff3d9a44 0%, #ff3d9a00 70%); animation:float2 18s ease-in-out infinite alternate; }
+@keyframes float1 { from { transform:translate(-160px, -200px); } to { transform:translate(900px, 120px); } }
+@keyframes float2 { from { transform:translate(1500px, 40px); } to { transform:translate(300px, -260px); } }
+.scan { position:absolute; left:0; right:0; height:3px; background:linear-gradient(90deg, #3cf0ff00, #3cf0ffaa, #3cf0ff00); animation:scan 6s linear infinite; }
+@keyframes scan { from { transform:translateY(-10px); } to { transform:translateY(1930px); } }
+
+.wrap { position:relative; flex:1; display:flex; gap:28px; padding:28px; }
+.time { display:flex; flex-direction:column; justify-content:center; align-items:center; min-width:0;
+        border:2px solid #3cf0ff55; border-radius:22px; background:#0a0f26cc; padding:20px 28px; }
+.hm { display:flex; align-items:baseline; gap:14px; white-space:nowrap; }
+#clock { font-size:150px; font-weight:700; letter-spacing:-4px; line-height:1; color:#fff; }
+#ampm { font-size:44px; font-weight:700; color:var(--a); }
+#date { margin-top:10px; font-size:38px; color:var(--b); letter-spacing:2px; }
+.beat { margin-top:18px; width:220px; height:6px; border-radius:3px; background:#ffffff14; overflow:hidden; }
+.beat i { display:block; height:100%; width:30%; border-radius:3px; background:linear-gradient(90deg, var(--a), var(--b)); animation:beat 2s ease-in-out infinite alternate; }
+@keyframes beat { from { transform:translateX(-60px); } to { transform:translateX(220px); } }
+
+.grid { flex:1; display:grid; grid-template-columns:repeat(3, 1fr); gap:20px; min-width:0; }
+.card { position:relative; border-radius:18px; background:#0a0f26cc; border:1px solid #ffffff1a; padding:18px 22px; display:flex; flex-direction:column; justify-content:space-between; min-width:0; overflow:hidden; }
+.lab { font-size:24px; font-weight:700; color:var(--dim); letter-spacing:3px; }
+.val { font-size:62px; font-weight:700; white-space:nowrap; --text-shrink:28px; }
+.bar { height:10px; border-radius:5px; background:#ffffff12; overflow:hidden; }
+.bar i { display:block; height:100%; width:0%; border-radius:5px; background:linear-gradient(90deg, var(--a), var(--b)); }
+.card:nth-child(2n) .bar i { background:linear-gradient(90deg, var(--b), #ffb03c); }
+
+/* tall panel: stack everything */
+@media (orientation: portrait) {
+  .wrap { flex-direction:column; gap:22px; padding:22px; }
+  .time { padding:40px 10px; }
+  #clock { font-size:120px; letter-spacing:-3px; }
+  #ampm { font-size:36px; }
+  #date { font-size:32px; }
+  .grid { grid-template-columns:1fr; }
+  .val { font-size:72px; }
+}
+</style>
+</head>
+<body>
+  <div class="sky"></div>
+  <div class="orb o1"></div><div class="orb o2"></div>
+  <div class="scan"></div>
+  <div class="wrap">
+    <div class="time">
+      <div class="hm"><span id="clock">9:41</span><span id="ampm">PM</span></div>
+      <div id="date">Sun 06 Dec</div>
+      <div class="beat"><i></i></div>
+    </div>
+    <div class="grid">
+      <div class="card"><div class="lab">CPU</div><div class="val" id="cpu">--</div><div class="bar"><i id="cpu-bar"></i></div></div>
+      <div class="card"><div class="lab">RAM</div><div class="val" id="ram">--</div><div class="bar"><i id="ram-bar"></i></div></div>
+      <div class="card"><div class="lab">DISK C</div><div class="val" id="disk_c">--</div><div class="bar"><i id="disk_c-bar"></i></div></div>
+      <div class="card"><div class="lab">DOWN</div><div class="val" id="net_down">--</div><div class="bar"><i></i></div></div>
+      <div class="card"><div class="lab">UP</div><div class="val" id="net_up">--</div><div class="bar"><i></i></div></div>
+      <div class="card"><div class="lab">UPTIME</div><div class="val" id="uptime">--</div><div class="bar"><i></i></div></div>
+    </div>
+  </div>
+</body>
+</html>

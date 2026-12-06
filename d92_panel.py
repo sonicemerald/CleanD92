@@ -72,7 +72,7 @@ SETTINGS_PATH = os.path.join(HERE, "settings.json")
 # Survives restart. Kept small on purpose -- layouts already live in presets/.
 SETTINGS_KEYS = ("weather_place", "weather_country", "weather_units",
                  "weather_lang", "notify_mirror", "preset", "desktop_presets")
-EXTENSIONS = (".gif", ".png", ".jpg", ".jpeg", ".bmp", ".webp")
+EXTENSIONS = (".gif", ".png", ".jpg", ".jpeg", ".bmp", ".webp", ".html")
 # Soft ceiling for a drop / import. Longer GIFs are fine once they live in
 # media/; this only stops someone dragging a multi-GB file onto the window.
 MAX_IMPORT_BYTES = 80 * 1024 * 1024
@@ -1814,11 +1814,14 @@ def install_theme(preset_bytes, image_bytes):
         name = layout.preset_filename(str(preset["name"]))
     except (ValueError, KeyError, TypeError, UnicodeDecodeError):
         raise ValueError("not a CleanD92 theme preset")
-    if not media.lower().endswith(THEME_IMAGE_EXT) or len(image_bytes) > MAX_IMPORT_BYTES:
+    if not media.lower().endswith(THEME_IMAGE_EXT + (".html",)) or len(image_bytes) > MAX_IMPORT_BYTES:
         raise ValueError("theme image missing or unsupported")
     try:
-        with Image.open(io.BytesIO(image_bytes)) as probe:
-            probe.verify()
+        if media.lower().endswith(".html"):
+            image_bytes.decode("utf-8")      # an HTML theme: text, rendered live
+        else:
+            with Image.open(io.BytesIO(image_bytes)) as probe:
+                probe.verify()
     except Exception:
         raise ValueError("theme image is not a valid picture")
     preset["scene"]["media"] = media
@@ -1850,7 +1853,11 @@ def install_gallery_theme(folder, orientation="vertical"):
     suffix = GALLERY_SUFFIX[orientation]
     with open(os.path.join(folder, "preset%s.json" % suffix), "rb") as fh:
         preset_bytes = fh.read()
-    with open(os.path.join(folder, "background%s.png" % suffix), "rb") as fh:
+    # Animated themes ship a GIF, HTML themes a page; everything else a PNG.
+    names = ["background%s%s" % (suffix, ext) for ext in (".png", ".gif", ".html")]
+    path = next((os.path.join(folder, n) for n in names
+                 if os.path.isfile(os.path.join(folder, n))), os.path.join(folder, names[0]))
+    with open(path, "rb") as fh:
         image_bytes = fh.read()
     return install_theme(preset_bytes, image_bytes)
 
@@ -1971,6 +1978,23 @@ def available_sources():
     return sources
 
 
+_cpu_avg = {"value": None, "t": 0.0}
+CPU_SMOOTH_SECONDS = 2.0
+
+
+def smoothed_cpu(sample):
+    """CPU % averaged over ~2 s. A raw sample covers only one frame (350 ms),
+    which makes the readout jump around on every push."""
+    now = time.monotonic()
+    if _cpu_avg["value"] is None:
+        _cpu_avg["value"] = sample
+    else:
+        weight = 1.0 - math.exp(-(now - _cpu_avg["t"]) / CPU_SMOOTH_SECONDS)
+        _cpu_avg["value"] += (sample - _cpu_avg["value"]) * weight
+    _cpu_avg["t"] = now
+    return _cpu_avg["value"]
+
+
 def metric_values(cfg, filename=None):
     """{source: (label, value_string)} for the layout renderer, plus the
     current file name. Cheap and non-blocking: LibreHardwareMonitor numbers
@@ -1982,7 +2006,7 @@ def metric_values(cfg, filename=None):
         values["cpu"] = ("CPU", "no psutil")
         return values
 
-    values["cpu"] = ("CPU", "%.0f%%" % psutil.cpu_percent(interval=None))
+    values["cpu"] = ("CPU", "%.0f%%" % smoothed_cpu(psutil.cpu_percent(interval=None)))
     memory = psutil.virtual_memory()
     values["ram"] = ("RAM", "%.0f%%" % memory.percent)
     values["ram_abs"] = ("RAM", "%s / %s" % (
@@ -2209,11 +2233,91 @@ def text_height(fnt, sample="0123456789:%"):
         return fnt.size if hasattr(fnt, "size") else 12
 
 
-def draw_info(img, cfg, translucent=False, filename=None):
+# ------------------------------------------------------------ HTML themes
+# A .html file in media/ is rendered live with blitz-py (HTML + CSS, no
+# JavaScript): each frame, elements whose id names a readout get its value,
+# "<id>-label" gets its label, "<id>-bar" gets width = its percentage,
+# "<id>-turn" is rotated by it (0-100% = one full turn), and CSS animations
+# advance on a real clock.
+HTML_CLOCK_IDS = {"clock": "%#I:%M", "ampm": "%p", "clock24": "%H:%M",
+                  "seconds": "%S", "date": "%a %d %b", "weekday": "%A",
+                  "monthday": "%B %#d", "year": "%Y"}
+_HTML_REF = re.compile(r"""(?:src|href)\s*=\s*["']([^"'#?]+)|url\(\s*["']?([^"')]+)""")
+_html = {"key": None, "tpl": None, "ids": set(), "checked": 0.0,
+         "mtime": None, "t0": time.monotonic(), "values_at": 0.0}
+HTML_VALUES_EVERY = 1.0    # seconds between readout refreshes; animation runs every frame
+
+
+def _html_template(name, size):
+    """Parsed Template for media/<name>, rebuilt when the file or canvas
+    changes. The file's mtime is checked at most every 2 s, not every tick."""
+    import blitz_py
+    path = os.path.join(MEDIA_DIR, name)
+    now = time.monotonic()
+    if _html["key"] == (name, size) and now - _html["checked"] < 2.0:
+        return _html["tpl"], _html["ids"]
+    _html["checked"] = now
+    mtime = os.path.getmtime(path)
+    if _html["key"] == (name, size) and _html["mtime"] == mtime:
+        return _html["tpl"], _html["ids"]
+    with open(path, encoding="utf-8") as fh:
+        text = fh.read()
+    # Only files sitting in media/ are reachable: no file:// and no network.
+    resources = {}
+    for match in _HTML_REF.finditer(text):
+        ref = (match.group(1) or match.group(2) or "").strip()
+        local = os.path.join(MEDIA_DIR, os.path.basename(ref))
+        if ref and not ref.startswith("data:") and os.path.isfile(local)                 and os.path.getsize(local) <= MAX_IMPORT_BYTES:
+            with open(local, "rb") as fh:
+                resources[ref] = fh.read()
+    tpl = blitz_py.Template(text, width=size[0], height=size[1],
+                            background="#000000", resources=resources)
+    _html.update(key=(name, size), tpl=tpl, ids=set(tpl.boxes()), mtime=mtime,
+                 t0=now, values_at=0.0)
+    return tpl, _html["ids"]
+
+
+def html_frame(name, size, values):
+    """One RGB frame of the HTML theme media/<name> with live values."""
+    tpl, ids = _html_template(name, size)
+    text, bars = {}, {}
+    now = time.monotonic()
+    if now - _html["values_at"] < HTML_VALUES_EVERY:
+        values = {}            # keep the numbers steady between refreshes
+    else:
+        _html["values_at"] = now
+    for key, pair in values.items():
+        if not isinstance(pair, tuple):
+            continue
+        label, value = pair
+        if key in ids:
+            text[key] = value
+        if key + "-label" in ids:
+            text[key + "-label"] = label
+        number = re.match(r"\s*(\d+(?:\.\d+)?)\s*%", value or "")
+        if number:
+            pct = min(100.0, float(number.group(1)))
+            if key + "-bar" in ids:
+                bars[key + "-bar"] = ("width", "%.1f%%" % pct)
+            if key + "-turn" in ids:
+                bars[key + "-turn"] = ("transform", "rotate(%.1fdeg)" % (pct * 3.6))
+    for key, fmt in HTML_CLOCK_IDS.items():
+        if key in ids:
+            text[key] = time.strftime(fmt)
+    if text:
+        tpl.update(**text)
+    for key, (prop, css) in bars.items():
+        tpl.set_style(key, prop, css)
+    w, h, rgba = tpl.render_rgba(time=time.monotonic() - _html["t0"])
+    return Image.frombytes("RGBA", (w, h), rgba).convert("RGB")
+
+
+def draw_info(img, cfg, translucent=False, filename=None, values=None):
     """Draw the configured layout onto img. Records the pixel boxes of
     everything drawn in runtime["boxes"] so the editor can hit-test and drag
     items against exactly what the panel is showing."""
-    values = metric_values(cfg, filename)
+    if values is None:
+        values = metric_values(cfg, filename)
     boxes = layout.render(img, cfg["items"], values, fitted, text_height,
                           translucent=translucent)
     runtime["boxes"] = boxes
@@ -2392,14 +2496,30 @@ def render_loop(panel):
                         "no file selected -- pick one under Source")
 
             # -- ask for whatever should be on screen, without waiting ---
-            if wanted != loaded:
+            is_html = bool(wanted) and wanted.lower().endswith(".html")
+            if is_html:
+                if wanted != loaded:      # rendered live below, nothing to load
+                    frames, loaded, index, due = None, wanted, 0, 0.0
+                    runtime["message"] = "%s -- HTML theme" % wanted
+            elif wanted != loaded:
                 if wanted:
                     request_load(wanted, cfg, author_size(cfg))
                 else:
                     frames, loaded, index, due = None, None, 0, 0.0
 
             # -- build the frame ----------------------------------------
-            if frames:
+            canvas = None
+            if is_html:
+                values = metric_values(cfg, loaded)
+                try:
+                    canvas = draw_info(html_frame(loaded, author_size(cfg), values),
+                                       cfg, translucent=True, filename=loaded,
+                                       values=values)
+                except Exception as exc:
+                    runtime["message"] = "cannot render %s: %s" % (loaded, exc)
+            if canvas is not None:
+                pass
+            elif frames:
                 if due == 0.0:
                     due = now + frames[index][1]
                 while now >= due:

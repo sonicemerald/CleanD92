@@ -71,6 +71,9 @@ If your PC is rebooting in a loop, see
   button, filtered to the current orientation. A theme can carry a vertical and
   a wide layout; switching orientation swaps between them. See
   [docs/THEMES.md](docs/THEMES.md).
+- **HTML themes** — an `.html` page as the background, rendered live without a
+  browser by blitz-py: CSS animations plus live readouts, bars and dials filled
+  in by element id. Two examples ship in `gallery/`: Orbit and Pulse.
 - **Per-desktop presets** — map Windows virtual desktop names to presets with
   `"desktop_presets": {"Main": "Wide dashboard"}` in `settings.json`.
 - **Hold and Apply** — keep editing while the panel goes on showing the frame

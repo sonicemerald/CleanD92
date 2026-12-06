@@ -1,0 +1,12 @@
+{
+  "name": "Pulse wide",
+  "items": [],
+  "scene": {
+    "mode": "media",
+    "media": "pulse_wide.html",
+    "layout": "horizontal",
+    "fit": "cover",
+    "flip": false,
+    "color_bg": "#070a16"
+  }
+}

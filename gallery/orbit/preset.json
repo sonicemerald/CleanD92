@@ -1,0 +1,12 @@
+{
+  "name": "Orbit",
+  "items": [],
+  "scene": {
+    "mode": "media",
+    "media": "orbit.html",
+    "layout": "vertical",
+    "fit": "cover",
+    "flip": false,
+    "color_bg": "#04030c"
+  }
+}

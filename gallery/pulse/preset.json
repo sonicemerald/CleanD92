@@ -1,0 +1,12 @@
+{
+  "name": "Pulse",
+  "items": [],
+  "scene": {
+    "mode": "media",
+    "media": "pulse.html",
+    "layout": "vertical",
+    "fit": "cover",
+    "flip": false,
+    "color_bg": "#070a16"
+  }
+}

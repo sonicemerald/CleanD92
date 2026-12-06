@@ -1104,11 +1104,12 @@ class PanelApp:
             ttk.Label(shelf, style="Dim.TLabel",
                       text="No %s themes in gallery/. See docs/THEMES.md to add "
                            "your own, or import a theme zip." % orientation).pack(anchor="w")
-        size = (60, 250) if orientation == "vertical" else (250, 60)
+        # Tall thumbs wrap 6 to a row so a growing gallery never runs off the window.
+        size = (44, 183) if orientation == "vertical" else (250, 60)
         for idx, theme in enumerate(themes):
             cell = ttk.Frame(shelf)
             if orientation == "vertical":
-                cell.grid(row=0, column=idx, sticky="n", padx=(0, 8))
+                cell.grid(row=idx // 6, column=idx % 6, sticky="n", padx=(0, 8), pady=(0, 6))
             else:
                 cell.grid(row=idx // 3, column=idx % 3, sticky="n", padx=(0, 8), pady=(0, 6))
             try:
@@ -1118,7 +1119,8 @@ class PanelApp:
                 ttk.Label(cell, image=photo).pack()
             except OSError:
                 ttk.Label(cell, text="(no preview)").pack()
-            ttk.Label(cell, text=theme["title"], wraplength=250).pack(pady=(4, 2))
+            ttk.Label(cell, text=theme["title"], justify="center",
+                      wraplength=70 if orientation == "vertical" else 250).pack(pady=(4, 2))
 
             def apply(folder=theme["folder"]):
                 try:

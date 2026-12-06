@@ -7,3 +7,4 @@ tzdata>=2024.1         # IANA zones for world clocks (zoneinfo needs this on Win
 pystray>=0.19          # minimise to the notification area (tray)
 pycaw>=20240210        # default endpoint volume / mute for layout readouts
 comtypes>=1.4          # required by pycaw
+blitz-py>=0.8.1        # HTML themes: HTML + CSS to pixels, no browser

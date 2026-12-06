@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html>
+<!-- Orbit: a CleanD92 HTML theme. The clock is a sun; every readout is a moon
+     with a satellite riding its orbit. For percentages (cpu, ram, disk_c) the
+     satellite's position IS the value: CleanD92 rotates "<id>-turn" by it.
+     Works tall (462x1920) and wide (1920x462). -->
+<head>
+<style>
+* { box-sizing:border-box; margin:0; }
+html, body { width:100%; height:100%; overflow:hidden; background:#04030c; color:#f4f1ff; font-family:sans-serif; }
+body { position:relative; }
+
+/* space: deep gradient, two drifting nebulae, twinkling stars */
+.space { position:absolute; inset:0; background:radial-gradient(ellipse at 20% 50%, #1b0f3a 0%, #070519 55%, #04030c 100%); }
+.neb { position:absolute; opacity:.7; }
+.n1 { width:900px; height:520px; background:radial-gradient(ellipse, #6a1b9aaa 0%, #6a1b9a33 40%, #6a1b9a00 70%); left:420px; top:-180px; animation:n1 30s ease-in-out infinite alternate; }
+.n2 { width:820px; height:480px; background:radial-gradient(ellipse, #0d6e8aaa 0%, #0d6e8a33 40%, #0d6e8a00 70%); left:1120px; top:120px; animation:n2 36s ease-in-out infinite alternate; }
+@keyframes n1 { from { transform:translate(0, 0) scale(1); } to { transform:translate(260px, 60px) scale(1.25); } }
+@keyframes n2 { from { transform:translate(0, 0) scale(1.1); } to { transform:translate(-320px, -40px) scale(.9); } }
+.stars { position:absolute; inset:0; background-image:radial-gradient(circle, #ffffffcc 1px, transparent 1.6px), radial-gradient(circle, #ffffff88 1px, transparent 1.4px);
+         background-size:97px 89px, 151px 137px; background-position:0 0, 40px 60px; }
+.twinkle { animation:tw 3.2s ease-in-out infinite alternate; background-size:211px 173px; background-position:70px 20px;
+           background-image:radial-gradient(circle, #fff 1.4px, transparent 2.2px); }
+@keyframes tw { from { opacity:.15; } to { opacity:1; } }
+
+/* constellation line between the moons (one per layout) */
+.line { position:absolute; left:0; top:0; }
+.tall-only { display:none; }
+
+/* the sun */
+.sun { position:absolute; width:380px; height:380px; left:60px; top:41px; }
+.halo { position:absolute; inset:-60px; border-radius:50%; background:radial-gradient(circle, #ff8a3d66 0%, #ff3d9a22 45%, transparent 70%); animation:pulse 4s ease-in-out infinite alternate; }
+@keyframes pulse { from { transform:scale(.92); opacity:.7; } to { transform:scale(1.08); opacity:1; } }
+.ring1, .ring2 { position:absolute; border-radius:50%; border:2px dashed #ffb36b55; }
+.ring1 { inset:-14px; animation:spin 60s linear infinite; }
+.ring2 { inset:-34px; border-color:#ff3d9a33; animation:spin 90s linear infinite reverse; }
+@keyframes spin { to { transform:rotate(360deg); } }
+.core { position:absolute; inset:0; border-radius:50%;
+        background:radial-gradient(circle at 35% 30%, #ffe3a3 0%, #ff8a3d 38%, #e8306f 75%, #7a1650 100%);
+        box-shadow:0 0 60px 10px #ff6a3d66; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+.hm { display:flex; align-items:baseline; gap:8px; }
+#clock { font-size:118px; font-weight:800; letter-spacing:-4px; line-height:1; color:#2a0820; }
+#ampm { font-size:34px; font-weight:800; color:#2a0820; }
+#date { margin-top:8px; font-size:30px; font-weight:700; color:#4a0d32; letter-spacing:1px; }
+
+/* the moons */
+.moon { position:absolute; width:210px; height:210px; }
+.orbit { position:absolute; inset:0; border-radius:50%; border:2px dashed #b9a8ff55; }
+.body { position:absolute; inset:22px; border-radius:50%; display:flex; flex-direction:column; align-items:center; justify-content:center;
+        background:radial-gradient(circle at 35% 30%, #2e2560 0%, #15113a 60%, #0b0920 100%); box-shadow:0 0 30px #7c5cff44; padding:0 18px; }
+.lab { font-size:20px; font-weight:700; letter-spacing:4px; color:#b9a8ff; }
+.val { margin-top:4px; font-size:44px; font-weight:800; white-space:nowrap; --text-shrink:22px; }
+.arm { position:absolute; inset:0; }
+.sat { position:absolute; left:91px; top:-14px; width:28px; height:28px; border-radius:50%;
+       background:radial-gradient(circle at 30% 30%, #ffffff, #3cf0ff 55%, #0a6f8a 100%); box-shadow:0 0 18px #3cf0ff; }
+.hot .sat { background:radial-gradient(circle at 30% 30%, #ffffff, #ff3d9a 55%, #7a1650 100%); box-shadow:0 0 18px #ff3d9a; }
+.drift1 { animation:spin 9s linear infinite; }
+.drift2 { animation:spin 13s linear infinite reverse; }
+.drift3 { animation:spin 21s linear infinite; }
+
+/* wide placement: a zigzag constellation to the right of the sun */
+.m1 { left:495px; top:30px; }   .m2 { left:715px; top:222px; }  .m3 { left:935px; top:30px; }
+.m4 { left:1155px; top:222px; } .m5 { left:1375px; top:30px; }  .m6 { left:1595px; top:222px; }
+
+@media (orientation: portrait) {
+  .wide-only { display:none; }
+  .tall-only { display:block; }
+  .space { background:radial-gradient(ellipse at 50% 15%, #1b0f3a 0%, #070519 50%, #04030c 100%); }
+  .n1 { left:-260px; top:420px; width:760px; height:700px; }
+  .n2 { left:-120px; top:1220px; width:700px; height:700px; }
+  .sun { left:41px; top:70px; }
+  .m1 { left:16px; top:560px; }   .m2 { left:236px; top:760px; }  .m3 { left:16px; top:960px; }
+  .m4 { left:236px; top:1160px; } .m5 { left:16px; top:1360px; } .m6 { left:236px; top:1560px; }
+}
+</style>
+</head>
+<body>
+  <div class="space"></div>
+  <div class="neb n1"></div><div class="neb n2"></div>
+  <div class="stars"></div><div class="stars twinkle"></div>
+
+  <svg class="line wide-only" width="1920" height="462"><polyline points="430,231 600,135 820,327 1040,135 1260,327 1480,135 1700,327" fill="none" stroke="#b9a8ff44" stroke-width="2" stroke-dasharray="4 10"/></svg>
+  <svg class="line tall-only" width="462" height="1920"><polyline points="231,450 121,665 341,865 121,1065 341,1265 121,1465 341,1665" fill="none" stroke="#b9a8ff44" stroke-width="2" stroke-dasharray="4 10"/></svg>
+
+  <div class="sun">
+    <div class="halo"></div><div class="ring1"></div><div class="ring2"></div>
+    <div class="core">
+      <div class="hm"><span id="clock">9:41</span><span id="ampm">PM</span></div>
+      <div id="date">Sun 06 Dec</div>
+    </div>
+  </div>
+
+  <div class="moon m1"><div class="orbit"></div><div class="body"><div class="lab">CPU</div><div class="val" id="cpu">--</div></div><div class="arm" id="cpu-turn"><div class="sat"></div></div></div>
+  <div class="moon m2 hot"><div class="orbit"></div><div class="body"><div class="lab">RAM</div><div class="val" id="ram">--</div></div><div class="arm" id="ram-turn"><div class="sat"></div></div></div>
+  <div class="moon m3"><div class="orbit"></div><div class="body"><div class="lab">DISK</div><div class="val" id="disk_c">--</div></div><div class="arm" id="disk_c-turn"><div class="sat"></div></div></div>
+  <div class="moon m4 hot"><div class="orbit"></div><div class="body"><div class="lab">DOWN</div><div class="val" id="net_down">--</div></div><div class="arm drift1"><div class="sat"></div></div></div>
+  <div class="moon m5"><div class="orbit"></div><div class="body"><div class="lab">UP</div><div class="val" id="net_up">--</div></div><div class="arm drift2"><div class="sat"></div></div></div>
+  <div class="moon m6 hot"><div class="orbit"></div><div class="body"><div class="lab">UPTIME</div><div class="val" id="uptime">--</div></div><div class="arm drift3"><div class="sat"></div></div></div>
+</body>
+</html>

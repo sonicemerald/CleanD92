@@ -1,0 +1,12 @@
+{
+  "name": "Orbit wide",
+  "items": [],
+  "scene": {
+    "mode": "media",
+    "media": "orbit_wide.html",
+    "layout": "horizontal",
+    "fit": "cover",
+    "flip": false,
+    "color_bg": "#04030c"
+  }
+}

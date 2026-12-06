@@ -10,7 +10,7 @@ readouts on top of it. Themes you put in the `gallery/` folder show up in the
 gallery/
   my-theme/
     preset.json          vertical layout (462 x 1920)
-    background.png
+    background.png       or background.gif (animated) or background.html
     preview.jpg          thumbnail shown in the gallery
     preset_wide.json     horizontal layout (1920 x 462), optional
     background_wide.png
@@ -63,6 +63,42 @@ it, and copy the file out of `presets/`.
   readable.
 - `preview.jpg` can be a screenshot of the theme with sample values drawn on
   it. Any picture with the same proportions works.
+
+## HTML themes
+
+A background can also be an HTML page, rendered live on every frame by
+[blitz-py](https://pypi.org/project/blitz-py/) (`pip install blitz-py`). It
+draws HTML and CSS with no browser: flexbox, grid, gradients, SVG, shadows,
+transforms and `@keyframes` animations all work. **JavaScript does not run.**
+`gallery/orbit` and `gallery/pulse` are complete examples.
+
+Any `.html` file in `media/` can be picked as the media, and a gallery theme
+can ship `background.html` / `background_wide.html`. Set `scene.media` to the
+page's name and leave `items` empty if the page draws everything itself.
+
+CleanD92 fills elements by `id` once a second:
+
+| id | gets |
+| --- | --- |
+| `clock`, `ampm`, `clock24`, `seconds` | `9:41`, `PM`, `21:41`, `07` |
+| `date`, `weekday`, `monthday`, `year` | `Sun 06 Dec`, `Sunday`, `December 6`, `2026` |
+| any readout, e.g. `cpu`, `ram`, `disk_c`, `net_down`, `uptime`, `gpu0` | its value, e.g. `23%` |
+| `<readout>-label` | its short label, e.g. `CPU` |
+| `<readout>-bar` | `width` set to the percentage |
+| `<readout>-turn` | `transform: rotate()` by the percentage, 100% = one full turn |
+
+Tips:
+
+- One page can serve both orientations: style the tall layout inside
+  `@media (orientation: portrait)`.
+- Animations run on a real clock, so loops stay smooth.
+- `--text-shrink: 20px;` (a blitz-py extension) shrinks a value that would
+  overflow its box, down to 20px. Browsers ignore it.
+- Avoid `filter: blur()`: it is slow and draws hard edges. Radial gradients
+  give the same soft glow far more cheaply.
+- CSS variables do not work inside gradients; write the colours out.
+- Pictures the page uses must sit beside it in `media/`. Nothing else on disk
+  and nothing on the network can be loaded.
 
 ## Sharing a theme as a zip
 

@@ -31,6 +31,7 @@ analysis = Analysis(
     ],
     hiddenimports=[
         "hid",
+        "blitz_py",             # imported lazily, only when an HTML theme is shown
         "psutil",
         "pycaw",
         "comtypes",
