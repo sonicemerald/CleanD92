@@ -1,8 +1,14 @@
 # CleanD92
 
 A driver-free control app for the **StreamDock D92** — the 1920×464 USB
-monitoring panel sold as MiraBox D92 and under a few other names. Its
-firmware identifies itself as `HOTSPOTEKUSB HID DEMO`, USB ID `5548:1011`.
+monitoring panel sold as MiraBox D92, **YEAH MAGIC** and under a few other
+names. Its firmware identifies itself as `HOTSPOTEKUSB HID DEMO`, USB ID
+`5548:1011`.
+
+**YEAH MAGIC units** report USB release 2 and need 3072-byte HID writes
+instead of 1024. CleanD92 detects this on its own. With the wrong size the
+panel keeps showing the YEAH MAGIC boot splash and never takes a frame.
+CleanD92 replaces the bundled YeahMagic app, which is a ~770 MB installer.
 
 CleanD92 talks to the panel over its own HID protocol and **installs no
 driver or service**. Optional toast mirroring registers a sparse package
@@ -208,6 +214,9 @@ The result is `dist\CleanD92.exe`, one file of roughly 25–45 MB.
 **Close the bundled utility if it is running.** It holds the USB device open,
 and CleanD92 cannot reach the panel while it does. If the app says it cannot
 open the device, check that first.
+
+On YEAH MAGIC units the bundled utility is `YeahMagic_Window.exe`; quit it
+from the tray and remove it from startup.
 
 ## Removing the bundled driver
 
