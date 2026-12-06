@@ -61,6 +61,12 @@ If your PC is rebooting in a loop, see
   (layout items, mode, quality, interval, weather, orientation, …). `hold`
   and the fixed canvas size are not saved; weather also lands in
   `settings.json` for the next cold start.
+- **Theme gallery** — themes in `gallery/` appear as thumbnails with an Apply
+  button, filtered to the current orientation. A theme can carry a vertical and
+  a wide layout; switching orientation swaps between them. See
+  [docs/THEMES.md](docs/THEMES.md).
+- **Per-desktop presets** — map Windows virtual desktop names to presets with
+  `"desktop_presets": {"Main": "Wide dashboard"}` in `settings.json`.
 - **Hold and Apply** — keep editing while the panel goes on showing the frame
   it already has, then push one frame when you are happy with it.
 - **Minimise to tray** — the minimise button hides the window in the

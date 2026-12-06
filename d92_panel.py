@@ -71,7 +71,7 @@ MEDIA_DIR = os.path.join(HERE, "media")
 SETTINGS_PATH = os.path.join(HERE, "settings.json")
 # Survives restart. Kept small on purpose -- layouts already live in presets/.
 SETTINGS_KEYS = ("weather_place", "weather_country", "weather_units",
-                 "weather_lang", "notify_mirror")
+                 "weather_lang", "notify_mirror", "preset", "desktop_presets")
 EXTENSIONS = (".gif", ".png", ".jpg", ".jpeg", ".bmp", ".webp")
 # Soft ceiling for a drop / import. Longer GIFs are fine once they live in
 # media/; this only stops someone dragging a multi-GB file onto the window.
@@ -1745,6 +1745,150 @@ def load_settings():
             state["weather_lang"] = lang
         if "notify_mirror" in data:
             state["notify_mirror"] = bool(data.get("notify_mirror"))
+    # Reopen on the last preset picked, so autostart keeps the user's theme.
+    name = data.get("preset")
+    if isinstance(name, str) and name:
+        try:
+            items, scene = layout.load_preset(HERE, name)
+        except Exception:
+            return
+        patch = {"items": items, "preset": name}
+        patch.update(scene or {})
+        apply_patch(patch)
+    mapping = data.get("desktop_presets")
+    if isinstance(mapping, dict):
+        with state_lock:
+            state["desktop_presets"] = {str(k): str(v) for k, v in mapping.items()}
+
+
+GALLERY_DIR = os.path.join(HERE, "gallery")
+THEME_IMAGE_EXT = (".png", ".jpg", ".jpeg", ".webp", ".gif")
+
+
+# One gallery theme, two layouts: <file>.ext is vertical, <file>_wide.ext horizontal.
+GALLERY_SUFFIX = {"vertical": "", "horizontal": "_wide"}
+
+
+def gallery_themes():
+    """[{"folder", "title", "names": {orientation: preset name}}] for the
+    themes bundled under gallery/. A theme may have one layout or both."""
+    out = []
+    if not os.path.isdir(GALLERY_DIR):
+        return out
+    for entry in sorted(os.listdir(GALLERY_DIR)):
+        folder = os.path.join(GALLERY_DIR, entry)
+        names = {}
+        for orient, suffix in GALLERY_SUFFIX.items():
+            try:
+                with open(os.path.join(folder, "preset%s.json" % suffix), encoding="utf-8") as fh:
+                    names[orient] = str(json.load(fh)["name"])
+            except (OSError, ValueError, KeyError, TypeError):
+                continue
+        if names:
+            title = names.get("vertical") or names["horizontal"]
+            out.append({"folder": folder, "title": title, "names": names})
+    return out
+
+
+def gallery_preview(theme, orientation):
+    return os.path.join(theme["folder"], "preview%s.jpg" % GALLERY_SUFFIX[orientation])
+
+
+def gallery_counterpart(preset_name, orientation):
+    """If preset_name is one layout of a gallery theme that also has the
+    other orientation, install that layout and return its preset name."""
+    for theme in gallery_themes():
+        if preset_name in theme["names"].values() and orientation in theme["names"]:
+            if theme["names"][orientation] == preset_name:
+                return None
+            return install_gallery_theme(theme["folder"], orientation)
+    return None
+
+
+def install_theme(preset_bytes, image_bytes):
+    """Validate and write one theme (preset JSON + its background) into
+    presets/ and media/. Returns the preset name. Raises ValueError."""
+    try:
+        preset = json.loads(preset_bytes.decode("utf-8"))
+        media = os.path.basename(str(preset["scene"]["media"]))
+        name = layout.preset_filename(str(preset["name"]))
+    except (ValueError, KeyError, TypeError, UnicodeDecodeError):
+        raise ValueError("not a CleanD92 theme preset")
+    if not media.lower().endswith(THEME_IMAGE_EXT) or len(image_bytes) > MAX_IMPORT_BYTES:
+        raise ValueError("theme image missing or unsupported")
+    try:
+        with Image.open(io.BytesIO(image_bytes)) as probe:
+            probe.verify()
+    except Exception:
+        raise ValueError("theme image is not a valid picture")
+    preset["scene"]["media"] = media
+    os.makedirs(MEDIA_DIR, exist_ok=True)
+    with open(os.path.join(MEDIA_DIR, media), "wb") as fh:
+        fh.write(image_bytes)
+    layout.save_preset(HERE, name, preset.get("items") or [], scene=preset["scene"])
+    return name
+
+
+def install_theme_zip(path):
+    """Install a gallery download: media/<image> + presets/<name>.json."""
+    import zipfile
+    with zipfile.ZipFile(path) as zf:
+        names = [n for n in zf.namelist() if not n.endswith("/")]
+        presets = [n for n in names if n.startswith("presets/") and n.endswith(".json")]
+        if len(presets) != 1:
+            raise ValueError("zip must hold exactly one presets/*.json")
+        preset_bytes = zf.read(presets[0])
+        try:
+            media = os.path.basename(str(json.loads(preset_bytes)["scene"]["media"]))
+            image_bytes = zf.read("media/" + media)
+        except (KeyError, ValueError, TypeError):
+            raise ValueError("zip is missing the theme's media image")
+    return install_theme(preset_bytes, image_bytes)
+
+
+def install_gallery_theme(folder, orientation="vertical"):
+    suffix = GALLERY_SUFFIX[orientation]
+    with open(os.path.join(folder, "preset%s.json" % suffix), "rb") as fh:
+        preset_bytes = fh.read()
+    with open(os.path.join(folder, "background%s.png" % suffix), "rb") as fh:
+        image_bytes = fh.read()
+    return install_theme(preset_bytes, image_bytes)
+
+
+def current_desktop_name():
+    """Name of the active Windows virtual desktop, or None (unnamed / not Windows)."""
+    try:
+        import uuid
+        import winreg
+        base = r"Software\Microsoft\Windows\CurrentVersion\Explorer\VirtualDesktops"
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, base) as key:
+            raw = winreg.QueryValueEx(key, "CurrentVirtualDesktop")[0]
+        guid = "{%s}" % str(uuid.UUID(bytes_le=bytes(raw))).upper()
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, base + "\\Desktops\\" + guid) as key:
+            return winreg.QueryValueEx(key, "Name")[0]
+    except (ImportError, OSError, ValueError):
+        return None
+
+
+def desktop_watch_loop():
+    """Load the preset mapped to the active virtual desktop (settings.json
+    desktop_presets) whenever the user switches desktops."""
+    last = None
+    while not runtime.get("stop"):
+        name = current_desktop_name()
+        if name and name != last:
+            last = name
+            with state_lock:
+                target = (state.get("desktop_presets") or {}).get(name)
+            if target:
+                try:
+                    items, scene = layout.load_preset(HERE, target)
+                    patch = {"items": items, "preset": target}
+                    patch.update(scene or {})
+                    apply_patch(patch)
+                except Exception:
+                    pass
+        time.sleep(1.0)
 
 
 def save_settings():

@@ -220,6 +220,7 @@ class PanelApp:
                              "preview to copy it into media/ and show it.",
                   style="Dim.TLabel", wraplength=740).pack(anchor="w",
                                                            pady=(6, 0))
+        self._gallery_group(left)
 
         self.status = tk.Label(left, bg="#12261a", fg="#9fe3b6", anchor="w",
                                justify="left", padx=10, pady=8,
@@ -266,6 +267,38 @@ class PanelApp:
         self._gpu_group(holder)
         self._notify_group(holder)
         self._panel(holder)
+        self._view_row(left)
+
+    def _view_row(self, parent):
+        """Quick orientation / rotation under the preview. Built after the
+        right column so it shares self.layout with the radios there."""
+        row = ttk.Frame(parent)
+        row.pack(fill="x", pady=(8, 0), before=self.status)
+        ttk.Label(row, text="Panel view:").pack(side="left", padx=(0, 8))
+        for label, value in (("Horizontal", "horizontal"), ("Vertical", "vertical")):
+            self._radio(row, label, value, self.layout,
+                        lambda: self._view_change(orientation=self.layout.get()),
+                        side="left")
+        ttk.Button(row, text="Rotate 180°",
+                   command=lambda: self._view_change(flip=not self.flip.get())
+                   ).pack(side="left", padx=(6, 0))
+
+    def _view_change(self, orientation=None, flip=None):
+        if orientation is not None:
+            self._set_orientation(orientation)
+        if flip is not None:
+            self.push(flip=flip)
+        # Keep it in the current user preset, so a restart or desktop switch
+        # does not undo it. Built-ins are left alone.
+        with core.state_lock:
+            name = core.state["preset"]
+            scene = layout.scene_from_state(core.state)
+            items = [dict(i) for i in core.state["items"]]
+        if name and name not in layout.DEFAULT_PRESETS:
+            try:
+                layout.save_preset(core.HERE, name, items, scene=scene)
+            except Exception:
+                pass
 
     # -- control groups ---------------------------------------------------
 
@@ -988,6 +1021,7 @@ class PanelApp:
         if scene:
             patch.update(scene)
         core.apply_patch(patch)
+        core.save_settings()
         self.selected = items[0]["id"] if items else None
         self.pull()
 
@@ -1022,6 +1056,81 @@ class PanelApp:
         layout.delete_preset(core.HERE, name)
         self.pull()
 
+    def _apply_installed(self, name):
+        self.preset.set(name)
+        self.load_preset()
+        self.gallery_note.configure(text="%s is on the panel." % name)
+
+    def _gallery_group(self, parent):
+        """Bundled themes as a row of thumbnails with Apply, plus zip import."""
+        group = ttk.Labelframe(parent, text="Theme gallery", padding=8)
+        group.pack(fill="x", pady=(12, 0))
+        top = ttk.Frame(group)
+        top.pack(fill="x")
+        self.gallery_note = ttk.Label(
+            top, style="Dim.TLabel",
+            text="Apply puts a theme on the panel and adds it to the presets.")
+        self.gallery_note.pack(side="left")
+
+        def import_zip():
+            path = filedialog.askopenfilename(
+                parent=self.root, title="Import theme zip",
+                filetypes=[("Theme zip", "*.zip")])
+            if not path:
+                return
+            try:
+                name = core.install_theme_zip(path)
+            except Exception as exc:
+                messagebox.showerror("Theme", "Cannot import:\n%s" % exc,
+                                     parent=self.root)
+                return
+            self._apply_installed(name)
+
+        ttk.Button(top, text="Import .zip…",
+                   command=import_zip).pack(side="right")
+        self._gallery_shelf = ttk.Frame(group)
+        self._gallery_shelf.pack(fill="x", pady=(6, 0))
+        self._gallery_orient = None   # filled by pull() once state is known
+
+    def _fill_gallery(self, orientation):
+        """Show each theme's layout for this orientation; hide themes without one."""
+        self._gallery_orient = orientation
+        shelf = self._gallery_shelf
+        for child in shelf.winfo_children():
+            child.destroy()
+        self._gallery_thumbs = []  # keep PhotoImages alive
+        themes = [t for t in core.gallery_themes() if orientation in t["names"]]
+        if not themes:
+            ttk.Label(shelf, style="Dim.TLabel",
+                      text="No %s themes in gallery/. See docs/THEMES.md to add "
+                           "your own, or import a theme zip." % orientation).pack(anchor="w")
+        size = (60, 250) if orientation == "vertical" else (250, 60)
+        for idx, theme in enumerate(themes):
+            cell = ttk.Frame(shelf)
+            if orientation == "vertical":
+                cell.grid(row=0, column=idx, sticky="n", padx=(0, 8))
+            else:
+                cell.grid(row=idx // 3, column=idx % 3, sticky="n", padx=(0, 8), pady=(0, 6))
+            try:
+                with Image.open(core.gallery_preview(theme, orientation)) as im:
+                    photo = ImageTk.PhotoImage(im.convert("RGB").resize(size))
+                self._gallery_thumbs.append(photo)
+                ttk.Label(cell, image=photo).pack()
+            except OSError:
+                ttk.Label(cell, text="(no preview)").pack()
+            ttk.Label(cell, text=theme["title"], wraplength=250).pack(pady=(4, 2))
+
+            def apply(folder=theme["folder"]):
+                try:
+                    installed = core.install_gallery_theme(folder, self.layout.get())
+                except Exception as exc:
+                    messagebox.showerror("Theme", "Cannot apply:\n%s" % exc,
+                                         parent=self.root)
+                    return
+                self._apply_installed(installed)
+
+            ttk.Button(cell, text="Apply", command=apply).pack(fill="x")
+
     # -- state ------------------------------------------------------------
 
     # Built-in presets that pair with content orientation. Switching
@@ -1048,6 +1157,16 @@ class PanelApp:
         with core.state_lock:
             old = core.state["layout"]
             preset = core.state["preset"]
+        if old != orientation:
+            # A gallery theme follows the rotation: load its other layout.
+            try:
+                other = core.gallery_counterpart(preset, orientation)
+            except Exception:
+                other = None
+            if other:
+                self.preset.set(other)
+                self.load_preset()
+                return
         patch = {"layout": orientation}
         target = self.ORIENT_PRESETS.get((old, orientation), {}).get(preset)
         if target and old != orientation:
@@ -1246,6 +1365,8 @@ class PanelApp:
             self.mode.set(st["mode"])
             self.fit.set(st["fit"])
             self.layout.set(st["layout"])
+            if st["layout"] != self._gallery_orient:
+                self._fill_gallery(st["layout"])
             self.flip.set(st["flip"])
             self.lhm.set(st["lhm_url"])
             self.show_gpu.set(st["show_gpu"])
@@ -1748,6 +1869,7 @@ def start_backend():
     panel.wake(brightness)
     threading.Thread(target=core.render_loop, args=(panel,),
                      daemon=True).start()
+    threading.Thread(target=core.desktop_watch_loop, daemon=True).start()
     return panel
 
 

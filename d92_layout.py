@@ -179,7 +179,7 @@ DEFAULT_PRESETS = {
     ],
     "Tall clock only": [
         new_item("clock", x=0.08, y=0.18, size=0.42, color="#ebf0fa",
-                 format="%H:%M"),
+                 format="%#I:%M %p"),
         new_item("date", x=0.08, y=0.32, size=0.14, color="#6e7d96",
                  format="%d %b"),
     ],
@@ -192,7 +192,7 @@ DEFAULT_PRESETS = {
     ],
     "Tall dashboard": [
         new_item("clock", x=0.07, y=0.03, size=0.34, color="#ebf0fa",
-                 format="%H:%M"),
+                 format="%#I:%M %p"),
         new_item("date", x=0.07, y=0.09, size=0.13, color="#6e7d96",
                  format="%d %b"),
         new_item("stat", source="cpu", x=0.07, y=0.16, size=0.20),
@@ -822,7 +822,7 @@ def render_worldclock(draw, item, info, width, height, short, fitted,
             from zoneinfo import ZoneInfo
             here = datetime.now().astimezone()
             there = here.astimezone(ZoneInfo(tz_name))
-            clock_text = there.strftime("%H:%M")
+            clock_text = there.strftime("%#I:%M %p")
             off_here = here.utcoffset() or timezone.utc.utcoffset(None)
             off_there = there.utcoffset() or timezone.utc.utcoffset(None)
             # Keep half-hour / :45 zones honest (India +5.5, Nepal +5.75).

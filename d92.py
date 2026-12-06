@@ -74,7 +74,11 @@ DEVICE = {
 
     # -- transport
     "report_id": 0x00,              # Windows HID convention, never on the wire
-    "chunk": 1024,                  # output report payload, from the descriptor
+    # Output report payload, from the descriptor. Release 2 units (sold as
+    # YEAH MAGIC) declare 3072; Windows zero-pads short writes up to that,
+    # which corrupts every frame and leaves the boot splash showing.
+    "chunk": 3072 if any(d["release_number"] >= 2
+                         for d in hid.enumerate(0x5548, 0x1011)) else 1024,
     "in_report_len": 513,
 
     # -- frame envelope: magic + verb, then a 24-bit big-endian total length
